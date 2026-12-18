@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WORLD DYNASTIES</title>
+<link rel="stylesheet"
+ href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/topojson-client@3"></script>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#111820;--panel:#1b2731;--panel2:#243440;--gold:#c9a45e;--text:#e9e4d8;--muted:#9baab3;--line:#394955}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Georgia,serif}
+button,select{font:inherit}button{cursor:pointer;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:9px}
+button:hover,select:hover{border-color:var(--gold);color:var(--gold)}button:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+header{height:65px;background:#0b1117;border-bottom:1px solid var(--gold);display:flex;align-items:center;justify-content:space-between;padding:0 16px;gap:12px}
+.brand{font-size:19px;letter-spacing:2px;color:var(--gold)}.sub{font:10px Arial;color:var(--muted);letter-spacing:2px}
+.top{display:flex;align-items:center;gap:10px;font:13px Arial}.top button{min-width:42px}
+main{height:calc(100vh - 65px);min-height:520px;display:grid;grid-template-columns:190px minmax(0,1fr) 285px}
+.left,.right{background:var(--panel);padding:13px;overflow:auto}.left{border-right:1px solid var(--line)}.right{border-left:1px solid var(--line)}
+h2{font-size:16px;font-weight:normal;color:var(--gold);border-bottom:1px solid var(--line);padding-bottom:9px;margin:6px 0 12px}
+h3{font-size:14px;color:var(--gold);font-weight:normal;margin:17px 0 7px}
+.menu{width:100%;text-align:left;margin:3px 0;background:transparent;font:13px Arial;padding:11px}.menu.active{background:#394653;border-color:var(--gold);color:var(--gold)}
+.content{display:none}.content.active{display:block}
+.maparea{position:relative;min-width:0;background:#142833;overflow:hidden}
+.mapcanvas{width:100%;height:100%}#worldMap{width:100%;height:100%;display:block;touch-action:pan-y}
+.leaflet-container{background:#193541;font-family:Arial,sans-serif}.leaflet-control-zoom a{color:#e9e4d8;background:#101a20;border-color:#394955}.leaflet-control-attribution{background:#101a20cc;color:#9baab3}.leaflet-control-attribution a{color:#c9a45e}
+.leaflet-tooltip{background:#101a20;color:#e9e4d8;border:1px solid #c9a45e;border-radius:3px;box-shadow:none;font-size:12px}
+.leaflet-control-zoom a{background:#1b2731!important;color:#e9e4d8!important;border-color:#394955!important}
+.leaflet-control-attribution{background:#101a20cc!important;color:#aaa!important}
+.land{stroke:#17232a;stroke-width:2;cursor:pointer;transition:filter .15s}.land:hover{filter:brightness(1.35);stroke:#f0d18a;stroke-width:3}.land.selected{stroke:#f6d78e;stroke-width:4;filter:brightness(1.25)}
+.maplabel{fill:#e2e4d5;font:12px Arial;pointer-events:none;text-anchor:middle;paint-order:stroke;stroke:#17232a;stroke-width:3px;stroke-linejoin:round}
+.sea{fill:#193541}.mapcontrols{position:absolute;bottom:15px;right:15px;display:flex;gap:6px}.mapcontrols button{background:#101a20dd}
+.mapcaption{position:absolute;top:14px;left:15px;font:11px Arial;color:#c6d0ce;background:#101a20bb;padding:8px;line-height:1.55;pointer-events:none}
+.info{font:13px Arial;color:var(--muted);line-height:1.55}.ruler{font-size:20px;color:var(--gold);margin:7px 0}
+.stat{background:#111b23;padding:9px;margin:6px 0;border-radius:4px}.stat span{font:11px Arial;color:var(--muted)}.stat strong{display:block;font:18px Arial;color:var(--text);margin-top:4px}
+.action{width:100%;text-align:left;margin:4px 0;font:13px Arial}.action small{display:block;color:var(--muted);margin-top:4px}
+.log{font:12px Arial;line-height:1.5;color:var(--muted)}.log div{padding:7px 0;border-bottom:1px solid var(--line)}
+.select{width:100%;background:#111b23;color:var(--text);padding:9px;border:1px solid var(--line);border-radius:4px;margin:6px 0}
+#notice{position:fixed;top:76px;left:50%;transform:translateX(-50%);background:#293b43;border:1px solid var(--gold);padding:10px 18px;z-index:5;display:none;font:13px Arial;max-width:85%;text-align:center}
+@media(max-width:850px){main{grid-template-columns:165px minmax(0,1fr) 255px}}
+@media(max-width:650px){
+ header{height:auto;min-height:58px;padding:7px 8px}.brand{font-size:14px}.sub{display:none}.top{font-size:11px;gap:5px}.top button{padding:7px 5px;font-size:11px}
+ main{height:calc(100vh - 58px);min-height:460px;grid-template-columns:48px minmax(0,1fr) 158px}
+ .left{padding:5px}.left h2{display:none}.menu{font-size:0;text-align:center;padding:11px 2px}.menu[data-icon]:before{content:attr(data-icon);font-size:17px}
+ .right{padding:8px}.right h2{font-size:14px}.ruler{font-size:15px}.stat{padding:6px}.stat strong{font-size:14px}
+ .action{font-size:11px;padding:7px}.action small{font-size:9px}.info{font-size:11px}.maplabel{font-size:15px}
+}
+@media(max-width:410px){.top{gap:3px}.top button{font-size:10px}.mapcaption{font-size:9px;left:6px;top:6px}.right{padding:6px}.right h2{font-size:12px}}
+html,body{width:100%;height:100%;overflow:hidden;background:#101c24;color:#e9e4d8}
+header{position:absolute;z-index:1000;top:0;left:0;right:0;height:48px;padding:0 12px;background:#101820e8;border-bottom:1px solid #c9a45e55}
+.brand{color:#d7b36c;font-size:14px;letter-spacing:2px}.sub{display:none}.top{display:flex;align-items:center;gap:6px;font:11px Arial}
+.top button{padding:6px 9px;background:#182630}
+main{position:absolute;inset:0;height:auto;min-height:0;display:block}
+.maparea{position:absolute;inset:0;overflow:hidden;background:#193747}
+#map{width:100%;height:100%;background:#193747;touch-action:pan-x pan-y}
+.leaflet-container{background:#183747}
+.left,.right{position:absolute;z-index:1200;top:58px;bottom:12px;width:min(310px,85vw);overflow:auto;padding:13px;background:#101c26f2;border:1px solid #a68b56;box-shadow:0 8px 35px #000a;backdrop-filter:blur(12px);transition:transform .22s ease}
+.left{left:10px;transform:translateX(-120%)}.left.open{transform:translateX(0)}
+.right{right:10px;width:min(320px,85vw);transform:translateX(120%)}.right.open{transform:translateX(0)}
+.mapcaption{z-index:500;top:58px;left:58px;padding:8px 12px;background:#101a20d9;border-left:2px solid #c9a45e;font:10px Arial;color:#e9e4d8}
+.mapcontrols{z-index:500;right:12px;bottom:15px;gap:5px}.mapcontrols button,.floating-button{background:#111e28ef;border:1px solid #9a855a;color:#f0dfbd;padding:9px 12px}
+.floating-button{position:absolute;z-index:1300;top:57px;left:10px;font-size:18px}
+.floating-button.secondary{left:auto;right:12px}
+.close-button{display:block;margin:0 0 10px auto;padding:6px 9px;font:12px Arial;background:#182630dd;border-color:#59636a}
+#notice{position:absolute;z-index:1500;top:55px;left:50%;transform:translateX(-50%);padding:10px 15px;background:#182832ee;border:1px solid #c9a45e;font:12px Arial;max-width:85%}
+.leaflet-container{background:#193747;font-family:Arial,sans-serif}
+.leaflet-tooltip{background:#101c26;color:#f0e5d0;border:1px solid #c9a45e;box-shadow:0 3px 12px #0009}
+.leaflet-control-attribution{background:#101c26bb!important;color:#ddd!important}
+@media(max-width:750px){
+ header{height:48px;padding:0 8px}.brand{font-size:12px}.top{gap:4px;font-size:10px}.top button{padding:6px;font-size:10px}
+ .left,.right{top:54px;bottom:8px}.mapcaption{top:55px;font-size:9px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div><div class="brand">WORLD DYNASTIES</div><div class="sub">THE WORLD IS YOURS TO RULE</div></div>
+ <div class="top"><strong id="date"></strong><button onclick="advance(1)">+ Monat</button><button onclick="togglePause()" id="pause" aria-label="Spiel fortsetzen">▶</button><button onclick="advance(12)">+ Jahr</button></div>
+</header>
+<main>
+<aside class="left">
+ <button class="close-button" onclick="closePanels()">✕ Schließen</button>
+ <h2>Imperium</h2>
+ <button class="menu active" data-icon="👑" onclick="menu('overview',this)">Übersicht</button>
+ <button class="menu" data-icon="👨‍👩‍👧" onclick="menu('dynasty',this)">Dynastie</button>
+ <button class="menu" data-icon="🏛️" onclick="menu('government',this)">Regierung</button>
+ <button class="menu" data-icon="⚔️" onclick="menu('military',this)">Militär</button>
+ <button class="menu" data-icon="🤝" onclick="menu('diplomacy',this)">Diplomatie</button>
+ <button class="menu" data-icon="📜" onclick="menu('laws',this)">Gesetze</button>
+ <button class="menu" data-icon="📖" onclick="menu('chronicle',this)">Chronik</button>
+ <h2 style="margin-top:20px">Spiel</h2>
+ <button class="menu" data-icon="💾" onclick="save()">Speichern</button>
+ <button class="menu" data-icon="📂" onclick="load()">Laden</button>
+</aside>
+<section class="maparea">
+ <button class="floating-button" id="toggleMenu" aria-label="Menü öffnen" aria-expanded="false" onclick="toggleMenu()">☰</button>
+ <button class="floating-button secondary" id="togglePanel" aria-label="Staatsfenster öffnen" aria-expanded="false" onclick="toggleDrawer('right')">♔</button>
+ <div class="mapcaption">WORLD DYNASTIES · 1880<br><span id="mapmode">POLITISCHE WELTKARTE</span></div>
+ <div id="notice" role="status" aria-live="polite"></div>
+ <div id="map" class="mapcanvas" role="application" aria-label="Interaktive Weltkarte"></div>
+ <div class="mapcontrols"><button aria-label="Vergrößern" onclick="zoom(1)">+</button><button aria-label="Verkleinern" onclick="zoom(-1)">−</button><button onclick="resetZoom()">Welt</button></div>
+</section>
+<aside class="right">
+ <button class="close-button" onclick="closePanels()">✕ Schließen</button>
+ <div id="panel-overview" class="content active">
+  <h2 id="country">Deutsches Kaiserreich</h2><div class="info" id="government">Konstitutionelle Monarchie</div>
+  <h3>Staatsoberhaupt</h3><div class="ruler" id="ruler">Wilhelm I.</div><div class="info" id="title"></div>
+  <h3>Staatsdaten</h3>
+  <div class="stat"><span>Staatskasse</span><strong id="money"></strong></div><div class="stat"><span>Stabilität</span><strong id="stability"></strong></div><div class="stat"><span>Bevölkerung</span><strong id="population"></strong></div><div class="stat"><span>Wirtschaft</span><strong id="economy"></strong></div>
+  <h3>Entscheidungen</h3>
+  <button class="action" onclick="act('reform')">📜 Politische Reform<small>Kosten: 10 · Stabilität erhöhen</small></button>
+  <button class="action" onclick="act('industry')">🏭 Industrie fördern<small>Kosten: 15 · Wirtschaft stärken</small></button>
+  <button class="action" onclick="act('tax')">💰 Steuern erhöhen<small>+18 Geld · Stabilitätsverlust</small></button>
+  <button class="action" onclick="act('army')">⚔️ Militär ausbauen<small>Kosten: 20 · Militär stärken</small></button>
+ </div>
+ <div id="panel-dynasty" class="content"><h2>Dynastie und Familie</h2><div class="ruler" id="dynastyRuler"></div><p class="info" id="dynastyInfo"></p><h3>Erbfolge</h3><p class="info">Die detaillierte Erbfolge, Familienmitglieder, Heiraten und persönliche Beziehungen können später ergänzt werden.</p></div>
+ <div id="panel-government" class="content"><h2>Regierung</h2><p class="info" id="govInfo"></p><h3>Politische Entscheidungen</h3><button class="action" onclick="act('reform')">Reform einleiten</button><button class="action" onclick="act('tax')">Steuerpolitik verändern</button><p class="info">Ministerien, Parteien, Parlamente und Wahlen können länderspezifisch ergänzt werden.</p></div>
+ <div id="panel-military" class="content"><h2>Militär</h2><div class="stat"><span>Militärstärke</span><strong id="army"></strong></div><button class="action" onclick="act('army')">Streitkräfte ausbauen</button><p class="info">Armeen, Flotten, Generäle und Kriegsführung können in späteren Ausbaustufen ergänzt werden.</p></div>
+ <div id="panel-diplomacy" class="content"><h2>Diplomatie</h2><p class="info">Wähle einen Staat und verbessere die Beziehungen.</p><label class="info" for="dipTarget">Diplomatisches Ziel</label><select class="select" id="dipTarget"></select><div id="relations" class="info"></div><button class="action" onclick="diplomacy()">🤝 Diplomatische Mission senden</button></div>
+ <div id="panel-laws" class="content"><h2>Gesetze und Reformen</h2><p class="info">Die Gesetzgebung deines Staates.</p><button class="action" onclick="act('reform')">Reformprogramm beschließen</button><p class="info">Konkrete Gesetze, Verfassungen und politische Rechte werden länderspezifisch ergänzt.</p></div>
+ <div id="panel-chronicle" class="content"><h2>Weltchronik</h2><div id="chronicle" class="log"></div></div>
+</aside>
+</main>
+<script>
+const original=[
+ {id:"german_empire",name:"Deutsches Kaiserreich",continent:"Europe",status:"sovereign",government:"federal_monarchy",capital:"Berlin",ruler:"wilhelm_I",population:45200000,treasury:80,stability:76,economy:72,military:85,overlord:null,territories:[],diplomacy:{},dynasty:"Hohenzollern",title:"Deutscher Kaiser",rulerName:"Wilhelm I.",gov:"Konstitutionelle Monarchie",pop:45.2,money:80,army:85,color:"#9d5550",x:515,y:122,w:30,h:25},
+ {id:"uk",name:"Vereinigtes Königreich",continent:"Europe",status:"sovereign",government:"parliamentary_monarchy",capital:"London",ruler:"Victoria",population:35200000,treasury:110,stability:82,economy:91,military:90,overlord:null,territories:[],diplomacy:{},dynasty:"Haus Hannover",title:"Königin",rulerName:"Victoria",gov:"Parlamentarische Monarchie",pop:35.2,money:110,army:90,color:"#82618b",x:480,y:108,w:17,h:24},
+ {id:"fra",name:"Frankreich",continent:"Europe",status:"sovereign",government:"republic",capital:"Paris",ruler:"Jules Grévy",population:37500000,treasury:75,stability:68,economy:76,military:75,overlord:null,territories:[],diplomacy:{},dynasty:"Keine regierende Dynastie",title:"Präsident",rulerName:"Jules Grévy",gov:"Republik",pop:37.5,money:75,army:75,color:"#55799d",x:485,y:148,w:30,h:23},
+ {id:"rus",name:"Russisches Kaiserreich",continent:"Europe",status:"sovereign",government:"autocratic_monarchy",capital:"Sankt Petersburg",ruler:"Alexander II.",population:97000000,treasury:95,stability:58,economy:53,military:90,overlord:null,territories:[],diplomacy:{},dynasty:"Romanow",title:"Zar",rulerName:"Alexander II.",gov:"Autokratische Monarchie",pop:97,money:95,army:90,color:"#8d7750",x:600,y:110,w:150,h:45},
+ {id:"auh",name:"Österreich-Ungarn",continent:"Europe",status:"sovereign",government:"dual_monarchy",capital:"Wien",ruler:"Franz Joseph I.",population:37800000,treasury:65,stability:64,economy:61,military:75,overlord:null,territories:[],diplomacy:{},dynasty:"Habsburg-Lothringen",title:"Kaiser und König",rulerName:"Franz Joseph I.",gov:"Doppelmonarchie",pop:37.8,money:65,army:75,color:"#a28b48",x:535,y:151,w:35,h:25},
+ {id:"ott",name:"Osmanisches Reich",continent:"Europe",status:"sovereign",government:"monarchy",capital:"Konstantinopel",ruler:"Abdülhamid II.",population:24000000,treasury:48,stability:43,economy:39,military:65,overlord:null,territories:[],diplomacy:{},dynasty:"Osmanen",title:"Sultan",rulerName:"Abdülhamid II.",gov:"Monarchie",pop:24,money:48,army:65,color:"#6c8c62",x:570,y:185,w:70,h:34},
+ {id:"qing",name:"Qing-China",continent:"Asia",status:"sovereign",government:"empire",capital:"Peking",ruler:"Kaiser Guangxu",population:360000000,treasury:90,stability:55,economy:43,military:70,overlord:null,territories:[],diplomacy:{},dynasty:"Qing",title:"Kaiser (unter Regentschaft Cixis)",rulerName:"Kaiser Guangxu",gov:"Kaiserreich",pop:360,money:90,army:70,color:"#9c7650",x:765,y:150,w:100,h:80},
+ {id:"jpn",name:"Japan",continent:"Asia",status:"sovereign",government:"empire",capital:"Tokio",ruler:"Meiji",population:36000000,treasury:45,stability:73,economy:48,military:55,overlord:null,territories:[],diplomacy:{},dynasty:"Yamato",title:"Kaiser",rulerName:"Meiji",gov:"Kaiserreich",pop:36,money:45,army:55,color:"#a34e49",x:905,y:220,w:23,h:35},
+ {id:"usa",name:"Vereinigte Staaten",continent:"North America",status:"sovereign",government:"federal_republic",capital:"Washington",ruler:"Rutherford B. Hayes",population:50200000,treasury:100,stability:78,economy:83,military:65,overlord:null,territories:[],diplomacy:{},dynasty:"Keine regierende Dynastie",title:"Präsident",rulerName:"Rutherford B. Hayes",gov:"Bundesrepublik",pop:50.2,money:100,army:65,color:"#597c9a",x:160,y:150,w:100,h:60},
+ {id:"bra",name:"Brasilien",continent:"South America",status:"sovereign",government:"constitutional_monarchy",capital:"Rio de Janeiro",ruler:"Pedro II.",population:11500000,treasury:35,stability:66,economy:42,military:40,overlord:null,territories:[],diplomacy:{},dynasty:"Haus Braganza",title:"Kaiser",rulerName:"Pedro II.",gov:"Konstitutionelle Monarchie",pop:11.5,money:35,army:40,color:"#58846a",x:300,y:340,w:60,h:105},
+ {id:"per",name:"Persien",continent:"Asia",status:"sovereign",government:"monarchy",capital:"Teheran",ruler:"Naser al-Din Schah",population:7500000,treasury:25,stability:48,economy:30,military:35,overlord:null,territories:[],diplomacy:{},dynasty:"Kadscharen",title:"Schah",rulerName:"Naser al-Din Schah",gov:"Monarchie",pop:7.5,money:25,army:35,color:"#ad9954",x:665,y:190,w:40,h:35},
+ {id:"eth",name:"Äthiopien",continent:"Africa",status:"sovereign",government:"empire",capital:"Gondar",ruler:"Yohannes IV.",population:7000000,treasury:18,stability:60,economy:24,military:40,overlord:null,territories:[],diplomacy:{},dynasty:"Solomonische Dynastie",title:"Kaiser",rulerName:"Yohannes IV.",gov:"Kaiserreich",pop:7,money:18,army:40,color:"#8a7651",x:540,y:265,w:45,h:35},
+ {id:"mex",name:"Mexiko",continent:"North America",status:"sovereign",government:"republic",capital:"Mexiko-Stadt",ruler:"Porfirio Díaz",population:9500000,treasury:30,stability:52,economy:38,military:35,overlord:null,territories:[],diplomacy:{},dynasty:"Keine regierende Dynastie",title:"Präsident",rulerName:"Porfirio Díaz",gov:"Republik",pop:9.5,money:30,army:35,color:"#54826d",x:115,y:220,w:55,h:35}
+];
+let states=structuredClone(original),selected="german_empire",year=1880,month=1,paused=true,events=["1. Januar 1880: Eine neue Epoche beginnt.","Die Mächte der Welt beobachten einander."],currentMenu="overview",noticeTimer,politicalMap=null,politicalLayer=null,historicalFeatures=[],selectedLayer=null,capitalMarkers=[];
+const $=id=>document.getElementById(id);
+function c(){return states.find(x=>x.id===selected)}
+function date(){return new Date(year,month-1,1).toLocaleDateString("de-DE",{month:"long",year:"numeric"}).toUpperCase()}
+function log(s){events.unshift(date()+": "+s);events=events.slice(0,50);renderLog()}
+function renderLog(){const box=$("chronicle");box.replaceChildren();events.forEach(text=>{const row=document.createElement("div");row.textContent=text;box.append(row)})}
+function notify(s){const n=$("notice");n.textContent=s;n.style.display="block";clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>n.style.display="none",2200)}
+function toggleDrawer(side,force){
+ const panel=document.querySelector("."+side),button=$(side==="left"?"toggleMenu":"togglePanel");
+ const open=typeof force==="boolean"?force:!panel.classList.contains("open");
+ panel.classList.toggle("open",open);button.setAttribute("aria-expanded",String(open));
+ button.setAttribute("aria-label",side==="left"?(open?"Menü schließen":"Menü öffnen"):(open?"Staatsfenster schließen":"Staatsfenster öffnen"));
+}
+function toggleMenu(){
+ const panel=document.querySelector(".left");
+ panel.classList.toggle("open");
+ $("toggleMenu").setAttribute("aria-expanded",String(panel.classList.contains("open")));
+}
+function closePanels(){
+ document.querySelector(".left").classList.remove("open");
+ document.querySelector(".right").classList.remove("open");
+ $("toggleMenu").setAttribute("aria-expanded","false");
+ $("togglePanel").setAttribute("aria-expanded","false");
+}
+const countryAliases={
+ "Germany":"german_empire","Germany (Deutsches Kaiserreich)":"german_empire",
+ "United Kingdom":"uk","France":"fra","Russia":"rus","Austria":"auh","Austria-Hungary":"auh",
+ "Turkey":"ott","China":"qing","Japan":"jpn","United States of America":"usa","Brazil":"bra",
+ "Iran":"per","Ethiopia":"eth","Mexico":"mex"
+};
+function stateForFeature(feature){
+ const name=feature.properties?.name||feature.properties?.NAME||feature.id;
+ const id=countryAliases[name];
+ return id?states.find(s=>s.id===id):null;
+}
+function countryStyle(feature){
+ const s=stateForFeature(feature);
+ const selectedState=s&&s.id===selected;
+ return{fillColor:s?(selectedState?"#f0c66f":s.color):"#314c4a",fillOpacity:s?(.95):(0.8),color:selectedState?"#f6d78e":"#71806b",weight:selectedState?3:1,opacity:1};
+}
+function countryColor(name){
+ let hash=0;
+ for(let i=0;i<name.length;i++)hash=name.charCodeAt(i)+((hash<<5)-hash);
+ const colors=["#95615d","#637f9c","#9b8753","#718d70","#8a7094","#a16d4c","#548b89","#987b69","#777f9e"];
+ return colors[Math.abs(hash)%colors.length];
+}
+function featureName(feature){
+ const p=feature.properties||{};
+ return p.name||p.NAME||p.NAME_EN||p.admin||p.ADMIN||p.country||p.COUNTRY||p.sovereignt||"Unbekanntes Gebiet";
+}
+const capitals1880=[
+ ["Berlin",52.52,13.405],["London",51.507,-0.128],["Paris",48.857,2.352],
+ ["St. Petersburg",59.934,30.335],["Wien",48.208,16.373],["Konstantinopel",41.008,28.978],
+ ["Peking",39.904,116.407],["Tokio",35.676,139.650],["Washington",38.907,-77.037],
+ ["Rio de Janeiro",-22.907,-43.173],["Teheran",35.689,51.389],["Addis Abeba",9.03,38.74],["Mexiko-Stadt",19.433,-99.133]
+];
+function territoryName(feature){
+ const p=feature.properties||{};
+ return p.name||p.NAME||p.NAME_EN||p.admin||p.ADMIN||p.country||p.COUNTRY||p.sovereignt||"Unbekannt";
+}
+function territoryColor(name){
+ let hash=0;
+ for(let i=0;i<name.length;i++)hash=name.charCodeAt(i)+((hash<<5)-hash);
+ const palette=["#95615d","#637f9c","#9b8753","#718d70","#8a7094","#a16d4c","#548b89","#987b69","#777f9e","#a17b51","#6c8792","#a36b67"];
+ return palette[Math.abs(hash)%palette.length];
+}
+function initPoliticalMap(){
+ if(typeof L==="undefined"||typeof topojson==="undefined"){
+  const map=$("map");map.innerHTML="";
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 1000 560");svg.setAttribute("width","100%");svg.setAttribute("height","100%");
+  const sea=document.createElementNS("http://www.w3.org/2000/svg","rect");sea.setAttribute("width","1000");sea.setAttribute("height","560");sea.setAttribute("fill","#193541");svg.append(sea);
+  ["M65 105L105 65 175 55 215 85 255 92 275 130 255 170 225 180 215 220 180 240 145 210 110 190 90 155Z","M250 270L310 250 355 280 350 330 325 370 320 425 295 480 270 445 265 390 245 335Z","M465 105L495 85 530 95 550 120 530 145 500 150 475 135Z","M465 185L525 160 575 190 570 255 545 325 510 385 480 340 465 275 445 225Z","M550 90L620 55 710 65 780 90 860 95 925 135 900 190 850 205 800 190 760 220 710 185 660 200 620 170 570 160Z","M820 390L890 370 935 400 920 445 870 460 830 435Z"].forEach(d=>{const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",d);p.setAttribute("fill","#314c4a");p.setAttribute("stroke","#71806b");svg.append(p)});
+  states.forEach(s=>{const g=document.createElementNS("http://www.w3.org/2000/svg","g");g.setAttribute("role","button");g.setAttribute("tabindex","0");g.setAttribute("aria-label",s.name);const x=s.x-s.w/2,y=s.y-s.h/2,p=document.createElementNS("http://www.w3.org/2000/svg","rect");p.setAttribute("x",x);p.setAttribute("y",y);p.setAttribute("width",s.w);p.setAttribute("height",s.h);p.setAttribute("rx","3");p.setAttribute("fill",s.id===selected?"#f0c66f":s.color);p.setAttribute("stroke",s.id===selected?"#f6d78e":"#17232a");p.setAttribute("stroke-width",s.id===selected?3:1);g.append(p);g.addEventListener("click",()=>select(s.id));g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")select(s.id)});svg.append(g)});
+  map.append(svg);return;
+ }
+ politicalMap=L.map("map",{zoomControl:false,minZoom:2,maxZoom:10,worldCopyJump:true,preferCanvas:true}).setView([25,10],2);
+ L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Physical_Map/MapServer/tile/{z}/{y}/{x}",{attribution:"Tiles © Esri",maxZoom:10}).addTo(politicalMap);
+ fetch("https://www.eradle.com/maps-source/hb-1880.json")
+ .then(response=>{if(!response.ok)throw new Error("Kartendaten nicht erreichbar");return response.json()})
+ .then(topology=>{
+  const objectName=Object.keys(topology.objects)[0];
+  const collection=topojson.feature(topology,topology.objects[objectName]);
+  historicalFeatures=collection.features;
+  politicalLayer=L.geoJSON(collection,{
+   style:feature=>({color:"#26343b",weight:.8,opacity:1,fillColor:territoryColor(territoryName(feature)),fillOpacity:.76}),
+   onEachFeature:(feature,layer)=>{
+    const name=territoryName(feature);
+    layer.bindTooltip(name,{sticky:true,direction:"auto"});
+    layer.on({
+     mouseover:event=>{event.target.setStyle({color:"#f2d18a",weight:2.5,fillOpacity:.95});event.target.bringToFront()},
+     mouseout:event=>politicalLayer.resetStyle(event.target),
+     click:event=>{L.DomEvent.stopPropagation(event);selectTerritory(name,feature,layer)}
+    });
+   }
+  }).addTo(politicalMap);
+  addCapitalMarkers();
+  politicalMap.fitBounds(politicalLayer.getBounds());
+  $("mapmode").textContent="POLITISCHE KARTE · 1. JANUAR 1880";notify("Historische Weltkarte geladen.");
+ }).catch(error=>{console.error(error);notify("Die historischen Kartendaten konnten nicht geladen werden.")});
+ politicalMap.on("click",()=>closePanels());
+ politicalMap.on("zoomend",updateMapDetail);
+}
+function addCapitalMarkers(){
+ capitalMarkers.forEach(marker=>politicalMap.removeLayer(marker));capitalMarkers=[];
+ capitals1880.forEach(city=>{
+  const marker=L.circleMarker([city[1],city[2]],{radius:4,color:"#171d20",weight:1,fillColor:"#e7c477",fillOpacity:1});
+  marker.bindTooltip(city[0],{direction:"top",offset:[0,-5]});
+  marker.on("click",event=>{L.DomEvent.stopPropagation(event);notify(city[0])});
+  marker.addTo(politicalMap);capitalMarkers.push(marker);
+ });
+}
+function updateMapDetail(){
+ if(!politicalMap)return;
+ const z=politicalMap.getZoom();
+ let label="WELTANSICHT";
+ if(z>=4)label="REGIONALANSICHT";if(z>=6)label="DETAILANSICHT";if(z>=8)label="LOKALE ANSICHT";
+ $("mapmode").textContent="POLITISCHE KARTE · "+label;
+}
+function draw(){
+ if(politicalLayer)politicalLayer.setStyle(feature=>({color:"#26343b",weight:.8,opacity:1,fillColor:territoryColor(territoryName(feature)),fillOpacity:.76}));
+}
+function selectTerritory(name,feature,layer){
+ if(selectedLayer&&politicalLayer)politicalLayer.resetStyle(selectedLayer);
+ selectedLayer=layer||null;
+ if(layer&&typeof layer.setStyle==="function")layer.setStyle({color:"#ffe1a0",weight:3,fillOpacity:.96});
+ const normalized=name.toLowerCase();
+ const aliasMap={"deutsch":"german_empire","german":"german_empire","vereinigtes königreich":"uk","united kingdom":"uk","frankreich":"fra","france":"fra","russ":"rus","russia":"rus","österreich":"auh","austria":"auh","osman":"ott","turkey":"ott","china":"qing","japan":"jpn","vereinigte staaten":"usa","united states":"usa","brasil":"bra","brazil":"bra","persien":"per","iran":"per","äthiopien":"eth","ethiopia":"eth","mexiko":"mex","mexico":"mex"};
+ const aliasKey=Object.keys(aliasMap).find(key=>normalized.includes(key));
+ let existing=states.find(s=>s.name.toLowerCase()===normalized);
+ if(!existing&&aliasKey)existing=states.find(s=>s.id===aliasMap[aliasKey]);
+ if(existing){selected=existing.id;draw();render()}
+ else{
+  $("country").textContent=name;$("government").textContent="Historisches Gebiet · 1880";
+  $("ruler").textContent="Noch nicht zugeordnet";$("title").textContent="Historische Verwaltung";
+  $("money").textContent="–";$("stability").textContent="–";$("population").textContent="–";$("economy").textContent="–";
+ }
+ document.querySelectorAll(".content").forEach(x=>x.classList.remove("active"));
+ $("panel-overview").classList.add("active");
+ document.querySelector(".right").classList.add("open");
+ $("togglePanel").setAttribute("aria-expanded","true");
+ $("togglePanel").setAttribute("aria-label","Staatsfenster schließen");
+ notify((existing?existing.name:name)+" ausgewählt");
+}
+function select(id){if(!states.some(x=>x.id===id))return;selected=id;draw();render();document.querySelector(".right").classList.add("open");notify(c().name+" ausgewählt")}
+function render(){
+ const s=c();$("date").textContent=date();$("country").textContent=s.name;$("government").textContent=s.gov;$("ruler").textContent=s.rulerName;
+ $("title").textContent=[s.title,s.dynasty,s.capital?"Hauptstadt "+s.capital:""].filter(Boolean).join(" · ");
+ $("money").textContent=s.treasury.toFixed(0);$("stability").textContent=s.stability.toFixed(0)+" / 100";$("population").textContent=(s.population/1e6).toFixed(1)+" Mio.";$("economy").textContent=s.economy.toFixed(0)+" / 100";$("army").textContent=s.military.toFixed(0)+" / 100";
+ $("dynastyRuler").textContent=s.rulerName;$("dynastyInfo").textContent=`Haus ${s.dynasty}. Die Dynastie bildet das Zentrum der Herrschaft.`;
+ $("govInfo").textContent=`Regierungsform: ${s.gov}. Staatsoberhaupt: ${s.rulerName}. Hauptstadt: ${s.capital}.`;
+ $("pause").textContent=paused?"▶":"Ⅱ";$("pause").setAttribute("aria-label",paused?"Spiel fortsetzen":"Spiel pausieren");
+ const target=$("dipTarget"),previous=target.value;target.replaceChildren();states.filter(x=>x.id!==selected).forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.name;target.append(o)});if(states.some(x=>x.id===previous&&x.id!==selected))target.value=previous;
+ const other=states.find(x=>x.id===target.value),score=other?(s.diplomacy[other.id]??40):0;$("relations").textContent=other?`Beziehung zu ${other.name}: ${score} / 100`:"Kein Zielstaat verfügbar.";
+ $("mapmode").textContent=`Politische Karte · ${date()}`;renderLog();
+}
+function menu(id,button){
+ currentMenu=id;document.querySelectorAll(".content").forEach(x=>x.classList.toggle("active",x.id==="panel-"+id));
+ document.querySelectorAll(".menu").forEach(x=>x.classList.remove("active"));button.classList.add("active");
+}
+function act(type){
+ const s=c();const costs={reform:10,industry:15,army:20};
+ if(costs[type]&&s.treasury<costs[type])return notify("Nicht genügend Geld in der Staatskasse.");
+ if(type==="reform"){s.treasury-=10;s.stability=Math.min(100,s.stability+5);log(s.name+" beschließt eine politische Reform.")}
+ if(type==="industry"){s.treasury-=15;s.economy=Math.min(100,s.economy+7);log(s.name+" investiert in seine Industrie.")}
+ if(type==="tax"){s.treasury+=18;s.stability=Math.max(0,s.stability-5);log(s.name+" erhöht die Steuern.")}
+ if(type==="army"){s.treasury-=20;s.military=Math.min(100,s.military+10);log(s.name+" baut seine Streitkräfte aus.")}
+ s.money=s.treasury;s.army=s.military;render();
+}
+function diplomacy(){
+ const s=c(),other=states.find(x=>x.id===$("dipTarget").value);if(!other)return notify("Wähle zuerst einen Zielstaat.");
+ if(s.treasury<5)return notify("Nicht genügend Geld für eine diplomatische Mission.");
+ s.treasury-=5;s.money=s.treasury;s.diplomacy[other.id]=Math.min(100,(s.diplomacy[other.id]??40)+10);
+ other.diplomacy[s.id]=Math.min(100,(other.diplomacy[s.id]??40)+5);
+ log(s.name+" entsendet eine diplomatische Mission an "+other.name+".");render();
+}
+function advance(n){
+ for(let i=0;i<n;i++){
+  month++;if(month>12){month=1;year++}
+  states.forEach(s=>{s.treasury+=Math.max(1,s.economy/22);s.money=s.treasury;s.economy=Math.max(5,Math.min(100,s.economy+(Math.random()-.46)*1.3));s.stability=Math.max(5,Math.min(100,s.stability+(Math.random()-.5)*1.1));s.population*=1.00012;s.pop=s.population/1e6});
+  if(month===1)log("Ein neues Jahr beginnt. Die Welt verändert sich.");
+  if(Math.random()<.2){const target=states[Math.floor(Math.random()*states.length)];target.stability=Math.max(5,target.stability-2);log("Politische Spannungen nehmen in "+target.name+" zu.")}
+ }
+ render();
+}
+function togglePause(){paused=!paused;render()}
+function save(){
+ try{localStorage.setItem("wdSave",JSON.stringify({states,selected,year,month,events}));notify("Spielstand gespeichert.")}
+ catch(e){notify("Speichern nicht möglich. Der Browser hat den Zugriff verweigert.")}
+}
+function normalizeState(s){
+ if(s.id==="ger")s.id="german_empire";
+ s.population=s.population??(s.pop??0)*1e6;s.treasury=s.treasury??s.money??0;s.military=s.military??s.army??0;
+ s.diplomacy=s.diplomacy??{};s.dynasty=s.dynasty??"Unbekannt";s.capital=s.capital??"Unbekannt";
+ s.rulerName=s.rulerName??s.ruler;s.gov=s.gov??s.government??"Unbekannt";
+ const base=original.find(x=>x.id===s.id);
+ if(!Number.isFinite(s.x))s.x=base?.x??500;else if(s.x<=100)s.x*=10;
+ if(!Number.isFinite(s.y))s.y=base?.y??280;else if(s.y<=100)s.y*=5.6;
+ s.w=s.w??base?.w??32;s.h=s.h??base?.h??26;s.color=s.color??base?.color??"#71806b";
+ s.money=s.treasury;s.pop=s.population/1e6;s.army=s.military;return s;
+}
+function load(){
+ try{
+  const raw=localStorage.getItem("wdSave")||localStorage.getItem("worldDynastiesSave");if(!raw)return notify("Kein Spielstand gefunden.");
+  const d=JSON.parse(raw);if(!Array.isArray(d.states)&&!Array.isArray(d.countries))throw new Error("Invalid save");
+  const loaded=(d.states||d.countries).map(normalizeState);if(!loaded.length)throw new Error("Empty save");
+  states=loaded;selected=states.some(s=>s.id===d.selected)?d.selected:(d.selected==="ger"&&states.some(s=>s.id==="german_empire")?"german_empire":states[0].id);
+  year=Number.isInteger(d.year)?d.year:1880;month=Number.isInteger(d.month)&&d.month>=1&&d.month<=12?d.month:1;
+  events=Array.isArray(d.events)?d.events.map(String):["Spielstand geladen."];draw();render();notify("Spielstand geladen.");
+ }catch(e){notify("Spielstand konnte nicht geladen werden.")}
+}
+function zoom(direction){if(!politicalMap)return;if(direction>0)politicalMap.zoomIn();else if(direction<0)politicalMap.zoomOut()}
+function resetZoom(){if(politicalMap&&politicalLayer)politicalMap.fitBounds(politicalLayer.getBounds())}
+render();
+initPoliticalMap();
+setInterval(()=>{if(!paused)advance(1)},5000);
+</script>
+</body>
+</html>
+
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "DEU_PRU_BRANDENBURG",
+        "name": "Brandenburg"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": []
+      }
+    }
+  ]
+}
